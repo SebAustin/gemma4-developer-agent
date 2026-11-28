@@ -229,3 +229,31 @@ def test_next_refuses_an_empty_ledger():
 def test_status_is_read_case_insensitively():
     listing = _listing(_row(7, "2026-11-20 00:00:00.0", "v0_x 000000000000: a").replace("SubmissionStatus.COMPLETE", "complete"))
     assert build_ledger(listing, SLOT)[0].status == "complete"
+
+
+def test_loop_warning_when_heartbeat_is_missing_or_stale(tmp_path):
+    from datetime import datetime, timedelta, timezone
+
+    from g4agent.draws import loop_warning
+
+    now = datetime(2026, 11, 28, 20, 0, tzinfo=timezone.utc)
+    assert "not running" in loop_warning(tmp_path, now, last_day=date(2026, 12, 1))
+    beat = tmp_path / "heartbeat"
+    beat.write_text((now - timedelta(minutes=10)).isoformat(), encoding="utf-8")
+    assert loop_warning(tmp_path, now, last_day=date(2026, 12, 1)) is None
+    beat.write_text((now - timedelta(hours=2)).isoformat(), encoding="utf-8")
+    warning = loop_warning(tmp_path, now, last_day=date(2026, 12, 1))
+    assert "2.0 h ago" in warning and "daily_draws_loop.sh" in warning
+
+
+def test_no_loop_warning_after_the_last_draw_day(tmp_path):
+    from datetime import datetime, timezone
+
+    from g4agent.draws import loop_warning
+
+    assert loop_warning(tmp_path, datetime(2026, 12, 2, 1, 0, tzinfo=timezone.utc), last_day=date(2026, 12, 1)) is None
+
+
+def test_slot_config_reads_last_day():
+    assert SlotConfig.from_dict({**SLOT.raw, "last_day": "2026-12-01"}).last_day == date(2026, 12, 1)
+    assert SLOT.last_day is None

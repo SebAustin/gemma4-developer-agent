@@ -16,3 +16,9 @@ Kaggle kernel pushes (they spend the weekly GPU quota), competition submissions 
 
 ## Domain model
 `CONTEXT.md` is the glossary (use its terms); decisions live in `docs/adr/`.
+
+## Leaderboard
+`uv run g4 draws report` gives Draw means, Final pick candidates and a warning if the daily loop is down. `g4 draws next` says what today's slot gets. The rotation lives in `experiments/slot.yaml`, and the loop restart command is in `README.md`.
+
+## Review
+Reviewers apply `CODING_STANDARDS.md` to every diff.

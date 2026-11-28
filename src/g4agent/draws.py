@@ -15,7 +15,7 @@ import re
 import shlex
 import statistics
 from dataclasses import astuple, dataclass, fields
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -24,6 +24,7 @@ import yaml
 FAILED_MAX_TASKS = 2
 HEALTHY_MEDIAN_TASKS = 7
 FINAL_PICK_ROWS = 5
+HEARTBEAT_MAX_AGE_MIN = 45  # the loop beats every 30 min
 LISTING_PAGE_SIZE = 200  # the Kaggle CLI maximum; a full page may be truncated
 
 # Exit codes of ``g4 draws next``: the daily loop submits only on SUBMIT.
@@ -53,6 +54,7 @@ class SlotConfig:
     kernels: dict[int, tuple[str, str]]  # kernel version -> (bundle, bundle hash)
     rotation: tuple[int, ...]  # draw n goes to rotation[n % len(rotation)]
     backfill: dict[str, dict[str, int]]  # submission ref -> {"draw": n, "kernel": v}
+    last_day: date | None = None  # last UTC day of the daily draws
 
     @classmethod
     def from_dict(cls, raw: dict[str, Any]) -> SlotConfig:
@@ -69,6 +71,7 @@ class SlotConfig:
                 kernels=kernels,
                 rotation=rotation,
                 backfill={str(r): dict(b) for r, b in (raw.get("backfill") or {}).items()},
+                last_day=date.fromisoformat(str(raw["last_day"])) if raw.get("last_day") else None,
             )
         except (KeyError, TypeError, ValueError) as e:
             raise LedgerError(f"slot config is missing or has a bad field: {e}") from e
@@ -219,6 +222,22 @@ def next_draw(draws: list[Draw], slot: SlotConfig, today: date) -> Decision:
          "-f", "submission.zip", "-v", str(kernel), "-m", message]
     )
     return Decision(SUBMIT, f"draw {n} goes to kernel v{kernel} ({bundle})", n, kernel, message, command)
+
+
+def loop_warning(state_dir: str | Path, now: datetime, last_day: date | None) -> str | None:
+    """Warn when the daily draw loop's heartbeat is missing or stale, until the last draw day."""
+    if last_day is not None and now.date() > last_day:
+        return None
+    restart = "restart: nohup scripts/daily_draws_loop.sh >> ~/Library/Logs/g4-daily-draws.log 2>&1 < /dev/null & disown"
+    beat = Path(state_dir) / "heartbeat"
+    try:
+        last = datetime.fromisoformat(beat.read_text(encoding="utf-8").strip())
+    except (OSError, ValueError):
+        return f"WARNING: daily draw loop not running (no heartbeat in {beat}); {restart}"
+    age_min = (now - last).total_seconds() / 60
+    if age_min <= HEARTBEAT_MAX_AGE_MIN:
+        return None
+    return f"WARNING: daily draw loop not running (last heartbeat {age_min / 60:.1f} h ago); {restart}"
 
 
 def report(draws: list[Draw]) -> str:

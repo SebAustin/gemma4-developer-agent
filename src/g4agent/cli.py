@@ -80,7 +80,8 @@ def _fetch_listing(competition: str) -> str:
     """Adapter at the listing seam: the live Kaggle CLI (tests pass --listing instead)."""
     kaggle = shlex.split(os.environ.get("KAGGLE_BIN", "kaggle"))
     if shutil.which(kaggle[0]) is None:
-        raise draws_mod.LedgerError(f"kaggle CLI not found ({kaggle[0]!r}); set KAGGLE_BIN")
+        raise draws_mod.LedgerError(
+            f"kaggle CLI not found ({kaggle[0]!r}); run through `uv run` (kaggle is a dev dependency) or set KAGGLE_BIN")
     proc = subprocess.run([*kaggle, "competitions", "submissions", competition, "--csv",
                            "--page-size", str(draws_mod.LISTING_PAGE_SIZE)],
                           capture_output=True, text=True, timeout=120, check=False)
@@ -104,6 +105,10 @@ def _cmd_draws(args: argparse.Namespace) -> int:
     except (draws_mod.LedgerError, OSError) as e:
         print(f"g4 draws {args.action}: {e}", file=sys.stderr)
         return 1
+    state_dir = os.environ.get("G4_STATE_DIR", str(Path.home() / "Library" / "Application Support" / "g4"))
+    warning = draws_mod.loop_warning(state_dir, datetime.now(timezone.utc), slot.last_day)
+    if warning:
+        print(warning, file=sys.stderr)
     if args.action == "report":
         print(draws_mod.report(ledger))
         return 0

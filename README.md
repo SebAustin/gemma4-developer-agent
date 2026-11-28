@@ -30,4 +30,4 @@ uv run g4 draws sync && uv run g4 draws report        # Draw ledger: per-bundle 
 uv run g4 draws next                                   # today's Daily slot (exit 0 = submit, 3 pending, 4 used, 5 paused)
 ```
 Daily draws run from `scripts/daily_draws.sh` (rotation in `experiments/slot.yaml`). It is started from a terminal, not launchd, because macOS blocks launchd jobs from reading `~/Documents`. Start it again after a reboot with
-`nohup scripts/daily_draws_loop.sh >> ~/Library/Logs/g4-daily-draws.log 2>&1 & disown`.
+`nohup scripts/daily_draws_loop.sh >> ~/Library/Logs/g4-daily-draws.log 2>&1 < /dev/null & disown` from a plain shell (a terminal pane kills it on close). `g4 draws report` warns when the loop has stopped.

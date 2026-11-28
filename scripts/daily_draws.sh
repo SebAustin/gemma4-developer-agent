@@ -8,12 +8,13 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
-export KAGGLE_BIN="${KAGGLE_BIN:-uvx --from kaggle==2.2.3 kaggle}"
+export KAGGLE_BIN="${KAGGLE_BIN:-uv run --quiet kaggle}"  # pinned dev dependency
 STATE="${G4_STATE_DIR:-$HOME/Library/Application Support/g4}"
 LAST_DAY="2026-12-01"
 log() { echo "$(date -u +%FT%TZ) $*"; }
 
 mkdir -p "$STATE"
+date -u +%FT%T+00:00 > "$STATE/heartbeat"   # read by `g4 draws report|next` to spot a dead loop
 LOCK="$STATE/daily_draws.lock"
 if ! mkdir "$LOCK" 2>/dev/null; then
   holder="$(cat "$LOCK/pid" 2>/dev/null || true)"

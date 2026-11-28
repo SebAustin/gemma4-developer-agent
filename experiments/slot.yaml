@@ -3,6 +3,7 @@
 competition: gemma-4-developer-agent
 kernel: sebmontreal/g4-submission
 public_tasks: 58
+last_day: 2026-12-01    # last UTC day of daily draws (standing approval of 2026-11-15)
 pause: false            # true stops `g4 draws next` from proposing a draw (exit 5)
 description_suffix: "harness swegemma 0.2.11 (attribution in submissions/ATTRIBUTION.md)"
 
